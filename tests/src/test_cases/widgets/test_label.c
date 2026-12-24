@@ -809,6 +809,35 @@ void test_label_scroll_mid_update(void)
     }
 }
 
+static void check_default_scroll_time(lv_label_long_mode_t mode, uint32_t text_repeat)
+{
+    lv_obj_t * scroll_label = lv_label_create(lv_screen_active());
+    lv_obj_set_width(scroll_label, 100);
+    lv_label_set_long_mode(scroll_label, mode);
+
+    lv_label_set_text(scroll_label, "");
+    uint32_t i;
+    for(i = 0; i < text_repeat; i++) {
+        lv_label_ins_text(scroll_label, LV_LABEL_POS_LAST, "long text ");
+    }
+    lv_refr_now(NULL); /*The scroll animation is started on refresh*/
+
+    /*40 px/sec regardless of the length of the text*/
+    lv_anim_t * a = lv_anim_get(scroll_label, NULL);
+    TEST_ASSERT_NOT_NULL(a);
+    TEST_ASSERT_EQUAL_INT32(LV_ABS(a->end_value - a->start_value) * 1000 / 40, a->duration);
+
+    lv_obj_delete(scroll_label);
+}
+
+void test_label_default_scroll_speed_is_independent_of_text_length(void)
+{
+    check_default_scroll_time(LV_LABEL_LONG_MODE_SCROLL, 5);
+    check_default_scroll_time(LV_LABEL_LONG_MODE_SCROLL, 100);
+    check_default_scroll_time(LV_LABEL_LONG_MODE_SCROLL_CIRCULAR, 5);
+    check_default_scroll_time(LV_LABEL_LONG_MODE_SCROLL_CIRCULAR, 100);
+}
+
 /*
  * For the LONG_MODE_CLIP mode, just re-use the screenshot from the initial
  * screen of the long mode scroll
