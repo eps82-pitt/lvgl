@@ -11,12 +11,23 @@ joining type and where its presentation forms start. A letter's forms sit in
 the order isolated, final, initial, medial; the script fails if a new Unicode
 version breaks that for any letter but the ones in SPLIT_FORMS, which
 lv_text_ap.c handles by hand.
+
+For the other Arabic blocks (Arabic Supplement, Extended-B and Extended-A),
+whose characters have no presentation forms, a compact run table holds only
+their joining types so they do not break joining of letters around them.
 """
 import sys
 
 FIRST, LAST = 0x0600, 0x06FF
+EXTRA_RANGES = [(0x0750, 0x077F), (0x0870, 0x08FF)]
 FORMS_BASE = 0xFB50
 TYPES = {"U": 0, "R": 1, "D": 2, "C": 3, "T": 4}
+TYPE_NAMES = {
+    "R": "AP_JOIN_RIGHT",
+    "D": "AP_JOIN_DUAL",
+    "C": "AP_JOIN_CAUSING",
+    "T": "AP_JOIN_TRANSPARENT",
+}
 FORM_TAGS = ["<isolated>", "<final>", "<initial>", "<medial>"]
 # Letters whose initial and medial forms do not follow the final one.
 SPLIT_FORMS = {0x0649: (0xFBE8, 0xFBE9)}
@@ -82,6 +93,29 @@ def main(shaping_path, unicode_data_path, c_path):
                 sys.exit("U+%04X: form offset out of range" % cp)
             entries.append("0x%04X" % (TYPES[jt] << 13 | count << 10 | offset))
         out.append("    %s, /* U+%04X */" % (", ".join(entries), row))
+    out.append("};")
+
+    runs = []
+    for lo, hi in EXTRA_RANGES:
+        for cp in range(lo, hi + 1):
+            jt = joining.get(cp, "T" if cp in transparent else "U")
+            if jt == "U":
+                continue
+            if cp in forms:
+                sys.exit("U+%04X: unexpected presentation form outside U+0600..U+06FF" % cp)
+            if runs and runs[-1][1] + 1 == cp and runs[-1][2] == jt:
+                runs[-1][1] = cp
+            else:
+                runs.append([cp, cp, jt])
+
+    out.append("")
+    out.append("#define AP_JOIN_RUNS_FIRST 0x%04X" % runs[0][0])
+    out.append("#define AP_JOIN_RUNS_LAST  0x%04X" % runs[-1][1])
+    out.append("")
+    out.append("/*Joining types for Arabic Supplement, Extended-B and Extended-A (no presentation forms)*/")
+    out.append("static const ap_join_run_t ap_join_runs[] = {")
+    for lo, hi, jt in runs:
+        out.append("    {0x%04X, 0x%04X, %s}," % (lo, hi, TYPE_NAMES[jt]))
     out.append("};")
 
     with open(c_path, encoding="utf-8") as f:

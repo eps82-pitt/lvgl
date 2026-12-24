@@ -289,6 +289,37 @@ void test_ap_proc_keeps_invalid_utf8(void)
     TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x8F\xFF\xFE\xEF\xBA\x8F", out);
 }
 
+void test_ap_proc_extended_arabic_joining(void)
+{
+    char out[16] = {0};
+
+    /* Dual-joining U+0750 (Arabic Supplement) joins on both sides */
+    lv_text_ap_proc("\xD8\xA8\xDD\x90", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xDD\x90", out);
+    lv_text_ap_proc("\xDD\x90\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xDD\x90\xEF\xBA\x90", out);
+    lv_text_ap_proc("\xD8\xA8\xDD\x90\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xDD\x90\xEF\xBA\x90", out);
+    lv_text_ap_proc("\xD9\x84\xDD\x90\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBB\x9F\xDD\x90\xEF\xBA\x90", out);
+
+    /* Dual-joining U+08A0 (Arabic Extended-A) joins on both sides */
+    lv_text_ap_proc("\xD8\xA8\xE0\xA2\xA0\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xE0\xA2\xA0\xEF\xBA\x90", out);
+
+    /* Right-joining U+0759 joins to the previous letter only */
+    lv_text_ap_proc("\xD8\xA8\xDD\x99\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xDD\x99\xEF\xBA\x8F", out);
+
+    /* Join-causing U+0883 (Arabic Extended-B) joins on both sides */
+    lv_text_ap_proc("\xD8\xA8\xE0\xA2\x83\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xE0\xA2\x83\xEF\xBA\x90", out);
+
+    /* Transparent mark U+08F0 (Arabic Extended-A) does not break joining */
+    lv_text_ap_proc("\xD8\xA8\xE0\xA3\xB0\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xE0\xA3\xB0\xEF\xBA\x90", out);
+}
+
 void test_ap_label_refreshes_its_own_text(void)
 {
     /* Write "بب" into the label's buffer, which "abcdef" made large enough */
